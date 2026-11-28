@@ -234,7 +234,7 @@ ul { padding: 0; list-style: none; }
 
 .intro {
   width: min(88vw, 720px); margin-left: max(16px, 5vw); margin-right: clamp(26px, 4vw, 64px);
-  display: flex; flex-direction: column; min-height: calc(100svh - var(--rail-y) - clamp(110px, 16svh, 150px));
+  display: flex; flex-direction: column;
 }
 .sign { position: relative; padding-top: clamp(30px, 6svh, 64px); transform-origin: 30% 0; will-change: transform; }
 .twine { position: absolute; top: 0; height: clamp(30px, 6svh, 64px); width: 2px; background: repeating-linear-gradient(180deg, #8B6B47 0 3px, #B89571 3px 5px); }
@@ -259,7 +259,7 @@ ul { padding: 0; list-style: none; }
 .seasons { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 16px; color: var(--ink-2); font-size: .85rem; }
 .seasons li { display: inline-flex; align-items: center; gap: 6px; }
 .seasons .s-i { width: 18px; height: 18px; color: var(--brick); }
-.hint { display: flex; align-items: center; gap: 12px; margin-top: auto; padding-top: 18px; font-size: .85rem; color: var(--ink-2); }
+.hint { display: flex; align-items: center; gap: 12px; margin-top: clamp(14px, 3svh, 28px); font-size: .85rem; color: var(--ink-2); }
 .hint-line { position: relative; width: 56px; height: 1px; background: rgba(43,29,20,.3); overflow: hidden; }
 .hint-line::after { content: ""; position: absolute; inset: 0; background: var(--brick); transform: translateX(-100%); animation: hint 2.4s var(--ease) infinite 1.6s; }
 @keyframes hint { 0% { transform: translateX(-100%); } 60%, 100% { transform: translateX(100%); } }
@@ -554,3 +554,45 @@ ul { padding: 0; list-style: none; }
   .fm, .brand-s { transition: none; }
 }
 .sky-off .hint-line::after { animation-play-state: paused; }
+
+/* ---------- Logo ve slogan (Instagram profilinden) ---------- */
+:root { --logo-tq: #48D0CC; --logo-tq-ink: #0E5C59; }
+.brand { align-items: center; gap: 9px; }
+.brand-logo { display: block; flex: none; width: 40px; height: 40px; border-radius: 50%; box-shadow: 0 0 0 2px var(--logo-tq), 0 2px 6px rgba(60, 30, 10, .25); }
+.brand-logo img { width: 40px; height: 40px; border-radius: 50%; }
+.brand-s { width: 24px; height: 24px; }
+.brand-s .s-i { width: 15px; height: 15px; }
+.woven { background: var(--logo-tq); color: var(--logo-tq-ink); outline-color: rgba(14, 92, 89, .45); }
+.slogan { margin-top: .55em; font: italic 500 clamp(1.05rem, .8rem + .9vw, 1.5rem)/1.2 var(--serif); color: var(--ink-2); }
+.seasons a { display: inline-flex; align-items: center; gap: 6px; padding: 4px 0; text-decoration: none; }
+.seasons a:hover span { text-decoration: underline; text-underline-offset: .25em; }
+.now a { font-weight: 600; color: var(--ink); }
+.foot-b { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.foot-b img { width: 40px; height: 40px; border-radius: 50%; }
+@media (max-width: 560px) {
+  .brand-a { font-size: 1.05rem; }
+  .brand-s { display: none; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .slogan, .now { display: none; }
+}
+
+/* ---------- Giriş her ekranda alt çubuğun üstünde kalsın ---------- */
+.mark { font-size: clamp(3.2rem, min(11vw, 14svh), 9.5rem); }
+.brand-a { white-space: nowrap; }
+@media (max-width: 560px) {
+  .mark { font-size: min(17vw, 11.5svh); }
+  .intro-lede { font-size: .95rem; }
+}
+@media (max-width: 400px) {
+  .nav a[href="#askilik"] { display: none; }
+}
+@media (max-height: 760px) {
+  .hint { display: none; }
+  .intro-lede { margin-top: 12px; }
+  .seasons { margin-top: 10px; }
+  .slogan { margin-top: .35em; }
+}
+@media (max-height: 640px) and (orientation: portrait) {
+  .seasons { display: none; }
+}

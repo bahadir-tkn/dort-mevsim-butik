@@ -3,7 +3,8 @@
    2. Askılık: dikey kaydırma -> yatay ilerleme (yatay tekerlek, dokunmatik kaydırma, klavye odağı, #bağlantılar)
    3. Askıların sallanması (kaydırma hızına bağlı, 1 saniyeden kısa sürede durulan yay)
    4. Büyük görsel penceresi (varsa gönderinin 2. karesi)
-   5. Dört mevsim: askı bugünün mevsiminden başlar, kaydırdıkça duvar ve hava mevsimden mevsime geçer */
+   5. Dört mevsim: parçalar mevsimine göre dört bölgede asılı (kış, ilkbahar, yaz, sonbahar).
+      Giriş bugünün mevsiminin havasıyla açılır; kaydırdıkça duvar ve hava bölgeden bölgeye geçer. */
 (function () {
   "use strict";
   var doc = document, root = doc.documentElement, win = window;
@@ -48,41 +49,27 @@
   var year = doc.querySelector("[data-year]");
   if (year) year.textContent = String(new Date().getFullYear());
 
-  /* ---------- 5a. Mevsim sırası ---------- */
+  /* ---------- 5a. Mevsimler ---------- */
   var ORDER = ["kis", "ilkbahar", "yaz", "sonbahar"];
-  var SEASON = {
-    kis: { name: "Kış", lower: "kış", line: "Kalın örgü, sıcak katlar." },
-    ilkbahar: { name: "İlkbahar", lower: "ilkbahar", line: "Hafif katlar, açık renkler." },
-    yaz: { name: "Yaz", lower: "yaz", line: "İnce kumaş, serin renk." },
-    sonbahar: { name: "Sonbahar", lower: "sonbahar", line: "Çizgi, ekose, toprak tonları." }
-  };
+  var LOWER = { kis: "kış", ilkbahar: "ilkbahar", yaz: "yaz", sonbahar: "sonbahar" };
+  var NAME = { kis: "Kış", ilkbahar: "İlkbahar", yaz: "Yaz", sonbahar: "Sonbahar" };
   function istanbulMonth() {
     try { return +new Intl.DateTimeFormat("en-US", { timeZone: "Europe/Istanbul", month: "numeric" }).format(new Date()); }
     catch (e) { return new Date().getMonth() + 1; }
   }
   var mo = istanbulMonth();
-  var nowIdx = mo === 12 || mo <= 2 ? 0 : mo <= 5 ? 1 : mo <= 8 ? 2 : 3;
+  var nowKey = ORDER[mo === 12 || mo <= 2 ? 0 : mo <= 5 ? 1 : mo <= 8 ? 2 : 3];
   var icons = {};
   doc.querySelectorAll(".seasons li[data-season]").forEach(function (li) {
     icons[li.getAttribute("data-season")] = li.querySelector("svg").outerHTML;
-    li.classList.toggle("is-now", li.getAttribute("data-season") === ORDER[nowIdx]);
+    li.classList.toggle("is-now", li.getAttribute("data-season") === nowKey);
   });
-  var slotKey = [0, 1, 2, 3].map(function (i) { return ORDER[(nowIdx + i) % 4]; });
+  var slotKey = ORDER;
   var boards = [].slice.call(doc.querySelectorAll(".season"));
   var fms = [].slice.call(doc.querySelectorAll(".fm"));
-  if (nowIdx) {
-    boards.forEach(function (b, i) {
-      var k = slotKey[i];
-      b.setAttribute("data-season", k);
-      b.querySelector(".board-i").innerHTML = icons[k];
-      b.querySelector(".board-name").textContent = SEASON[k].name;
-      b.querySelector(".board-line").textContent = SEASON[k].line;
-    });
-    fms.forEach(function (f, i) { f.setAttribute("data-season", slotKey[i]); f.innerHTML = icons[slotKey[i]]; });
-  }
   var nowEl = doc.querySelector("[data-now]");
   if (nowEl) {
-    nowEl.innerHTML = "Bugün <b>" + SEASON[ORDER[nowIdx]].lower + "</b>. Askı bu mevsimden başlıyor.";
+    nowEl.innerHTML = "Bugün <b>" + LOWER[nowKey] + "</b>. <a class=\"ulink\" href=\"#" + nowKey + "\">" + NAME[nowKey] + " parçalarına git</a>";
     nowEl.hidden = false;
   }
   var seas = {}, bds = {};
@@ -159,24 +146,26 @@
   }
 
   // Görünen mevsim: tabela ekranın sağından girip ortaya gelene dek bir öncekiyle karışır
+  // Görünen mevsim. f = -1 giriş (bugünün mevsimi), 0..3 bölgeler. Tabela ekranın sağından
+  // girip ortaya gelene dek önceki havayla karışır.
   function seasonsAt(c) {
-    var f = 0;
-    for (var i = 1; i < 4; i++) f += Math.min(1, Math.max(0, (c - (boardX[i] - vw * 0.6)) / (vw * 0.6)));
-    var dom = Math.round(f);
-    for (var k = 0; k < 4; k++) {
-      var key = slotKey[k], w = Math.max(0, 1 - Math.abs(f - k));
-      w = Math.round(w * 100) / 100;
+    var f = -1;
+    for (var i = 0; i < 4; i++) f += Math.min(1, Math.max(0, (c - (boardX[i] - vw * 0.6)) / (vw * 0.6)));
+    var dom = Math.max(-1, Math.min(3, Math.round(f)));
+    var wt = { kis: 0, ilkbahar: 0, yaz: 0, sonbahar: 0 };
+    wt[nowKey] += Math.max(0, 1 - Math.abs(f + 1));
+    for (var k = 0; k < 4; k++) wt[ORDER[k]] += Math.max(0, 1 - Math.abs(f - k));
+    ORDER.forEach(function (key) {
+      var w = Math.min(1, Math.round(wt[key] * 100) / 100);
       var s = seas[key], b = bds[key];
-      if (s && s.w !== w) {
-        s.w = w; s.el.style.opacity = w;
-        s.el.classList.toggle("on", w > 0);
-      }
+      if (s && s.w !== w) { s.w = w; s.el.style.opacity = w; s.el.classList.toggle("on", w > 0); }
       if (b && b.w !== w) { b.w = w; b.el.style.opacity = w; }
-    }
+    });
+    var domKey = dom < 0 ? nowKey : ORDER[dom];
     if (dom !== curSeason) {
       curSeason = dom;
       fms.forEach(function (fm, i) { fm.classList.toggle("is-on", i === dom); });
-      if (brandS) { brandS.innerHTML = icons[slotKey[dom]] || ""; brandS.setAttribute("data-season", slotKey[dom]); }
+      if (brandS) { brandS.innerHTML = icons[domKey] || ""; brandS.setAttribute("data-season", domKey); }
     }
     // Mağaza bölümü ekranı kaplayınca ya da büyük görsel açıkken hava durur
     var off = Y() > railTop + railLen + vh * 0.7 || !!(lb && lb.open);
