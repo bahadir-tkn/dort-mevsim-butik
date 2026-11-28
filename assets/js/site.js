@@ -2,7 +2,8 @@
    1. "Sor" düğmeleri: Instagram mesajı (WhatsApp numarası gelince tek satırla WhatsApp'a geçer)
    2. Askılık: dikey kaydırma -> yatay ilerleme (yatay tekerlek, dokunmatik kaydırma, klavye odağı, #bağlantılar)
    3. Askıların sallanması (kaydırma hızına bağlı, 1 saniyeden kısa sürede durulan yay)
-   4. Büyük görsel penceresi (varsa gönderinin 2. karesi) */
+   4. Büyük görsel penceresi (varsa gönderinin 2. karesi)
+   5. Dört mevsim: askı bugünün mevsiminden başlar, kaydırdıkça duvar ve hava mevsimden mevsime geçer */
 (function () {
   "use strict";
   var doc = document, root = doc.documentElement, win = window;
@@ -47,6 +48,49 @@
   var year = doc.querySelector("[data-year]");
   if (year) year.textContent = String(new Date().getFullYear());
 
+  /* ---------- 5a. Mevsim sırası ---------- */
+  var ORDER = ["kis", "ilkbahar", "yaz", "sonbahar"];
+  var SEASON = {
+    kis: { name: "Kış", lower: "kış", line: "Kalın örgü, sıcak katlar." },
+    ilkbahar: { name: "İlkbahar", lower: "ilkbahar", line: "Hafif katlar, açık renkler." },
+    yaz: { name: "Yaz", lower: "yaz", line: "İnce kumaş, serin renk." },
+    sonbahar: { name: "Sonbahar", lower: "sonbahar", line: "Çizgi, ekose, toprak tonları." }
+  };
+  function istanbulMonth() {
+    try { return +new Intl.DateTimeFormat("en-US", { timeZone: "Europe/Istanbul", month: "numeric" }).format(new Date()); }
+    catch (e) { return new Date().getMonth() + 1; }
+  }
+  var mo = istanbulMonth();
+  var nowIdx = mo === 12 || mo <= 2 ? 0 : mo <= 5 ? 1 : mo <= 8 ? 2 : 3;
+  var icons = {};
+  doc.querySelectorAll(".seasons li[data-season]").forEach(function (li) {
+    icons[li.getAttribute("data-season")] = li.querySelector("svg").outerHTML;
+    li.classList.toggle("is-now", li.getAttribute("data-season") === ORDER[nowIdx]);
+  });
+  var slotKey = [0, 1, 2, 3].map(function (i) { return ORDER[(nowIdx + i) % 4]; });
+  var boards = [].slice.call(doc.querySelectorAll(".season"));
+  var fms = [].slice.call(doc.querySelectorAll(".fm"));
+  if (nowIdx) {
+    boards.forEach(function (b, i) {
+      var k = slotKey[i];
+      b.setAttribute("data-season", k);
+      b.querySelector(".board-i").innerHTML = icons[k];
+      b.querySelector(".board-name").textContent = SEASON[k].name;
+      b.querySelector(".board-line").textContent = SEASON[k].line;
+    });
+    fms.forEach(function (f, i) { f.setAttribute("data-season", slotKey[i]); f.innerHTML = icons[slotKey[i]]; });
+  }
+  var nowEl = doc.querySelector("[data-now]");
+  if (nowEl) {
+    nowEl.innerHTML = "Bugün <b>" + SEASON[ORDER[nowIdx]].lower + "</b>. Askı bu mevsimden başlıyor.";
+    nowEl.hidden = false;
+  }
+  var seas = {}, bds = {};
+  doc.querySelectorAll(".sea").forEach(function (el) { seas[el.getAttribute("data-season")] = { el: el, w: -1 }; });
+  doc.querySelectorAll(".bd").forEach(function (el) { bds[el.getAttribute("data-season")] = { el: el, w: -1 }; });
+  var brandS = doc.querySelector(".brand-s");
+  var boardX = [0, 0, 0, 0], curSeason = -1, skyOff = null;
+
   /* ---------- 2. Askılık ---------- */
   var rail = doc.querySelector(".rail");
   var stage = doc.querySelector(".stage");
@@ -80,6 +124,11 @@
     hangs.forEach(function (h) { h._cx = h.offsetLeft + h.offsetWidth / 2; h._w = h.offsetWidth; });
     swings.forEach(function (sw) { sw.cx = sw.host.offsetLeft + sw.host.offsetWidth / 2; sw.w = sw.host.offsetWidth + 200; });
     if (visit) visitTop = offTop(visit);
+    boards.forEach(function (b, i) { boardX[i] = b.offsetLeft + b.offsetWidth / 2; });
+    fms.forEach(function (f, i) {
+      var p = maxX ? Math.min(1, Math.max(0, (boardX[i] - vw * 0.5) / maxX)) : i / 3;
+      f.style.left = (p * 100).toFixed(2) + "%";
+    });
     topH = top.offsetHeight;
     render();
   }
@@ -106,6 +155,32 @@
     if (curEl && no !== curNo) { curNo = no; curEl.textContent = no; }
     // Koyu mağaza bölümüne gelince üst şerit açık yazıya döner
     top.classList.toggle("on-dark", Y() + topH > visitTop);
+    seasonsAt(mid);
+  }
+
+  // Görünen mevsim: tabela ekranın sağından girip ortaya gelene dek bir öncekiyle karışır
+  function seasonsAt(c) {
+    var f = 0;
+    for (var i = 1; i < 4; i++) f += Math.min(1, Math.max(0, (c - (boardX[i] - vw * 0.6)) / (vw * 0.6)));
+    var dom = Math.round(f);
+    for (var k = 0; k < 4; k++) {
+      var key = slotKey[k], w = Math.max(0, 1 - Math.abs(f - k));
+      w = Math.round(w * 100) / 100;
+      var s = seas[key], b = bds[key];
+      if (s && s.w !== w) {
+        s.w = w; s.el.style.opacity = w;
+        s.el.classList.toggle("on", w > 0);
+      }
+      if (b && b.w !== w) { b.w = w; b.el.style.opacity = w; }
+    }
+    if (dom !== curSeason) {
+      curSeason = dom;
+      fms.forEach(function (fm, i) { fm.classList.toggle("is-on", i === dom); });
+      if (brandS) { brandS.innerHTML = icons[slotKey[dom]] || ""; brandS.setAttribute("data-season", slotKey[dom]); }
+    }
+    // Mağaza bölümü ekranı kaplayınca ya da büyük görsel açıkken hava durur
+    var off = Y() > railTop + railLen + vh * 0.7 || !!(lb && lb.open);
+    if (off !== skyOff) { skyOff = off; stage.classList.toggle("sky-off", off); }
   }
 
   function railScrollTo(px, smooth) {
@@ -202,7 +277,7 @@
     };
   });
   var sign = doc.querySelector(".sign"), label = doc.querySelector(".label");
-  [sign, label].forEach(function (el, i) {
+  [sign, label].concat([].slice.call(doc.querySelectorAll(".board"))).forEach(function (el, i) {
     if (el) swings.push({ host: el.closest(".panel"), el: el, tag: null, a: 0, v: 0, t: 0, tv: 0, la: 0, lt: 0, k: 0.04 + i * 0.01, c: 0.2, heavy: true });
   });
 
@@ -319,7 +394,7 @@
   doc.querySelectorAll("[data-open]").forEach(function (b) {
     b.addEventListener("click", function () {
       opener = b; show(+b.getAttribute("data-open"));
-      lb.showModal(); sc.style.overflow = "hidden";
+      lb.showModal(); sc.style.overflow = "hidden"; render();
     });
   });
   dotBtns.forEach(function (b) { b.addEventListener("click", function () { showSlide(+b.getAttribute("data-slide")); }); });
@@ -334,6 +409,7 @@
   });
   lb.addEventListener("close", function () {
     sc.style.overflow = "";
+    setTimeout(render, 0);
     // Kapanınca askı, son bakılan parçaya gelsin
     var el = doc.getElementById(items[cur].id);
     if (el) centerOn(el, false);
