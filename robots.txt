@@ -1,2 +1,4 @@
 User-agent: *
 Allow: /
+
+Sitemap: https://bahadir-tkn.github.io/dort-mevsim-butik/sitemap.xml

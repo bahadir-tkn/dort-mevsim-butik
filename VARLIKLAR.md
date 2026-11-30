@@ -63,9 +63,10 @@ Logodaki turkuaz (#48D0CC) sitede "butik" dokuma etiketinde ve logo çerçevesin
 2. Google Haritalar kaydı bağlantısı (varsa).
 3. Mağaza dış cephe ve iç fotoğrafları.
 4. Fotoğrafların kullanım izni (özellikle tedarikçi çekimleri).
-5. Yayın adresi (alan adı veya GitHub Pages). Canonical, og:url ve paylaşım görseli adresi buna göre doldurulacak.
 
 Telefon, WhatsApp ve çalışma saatleri işletmede yok; istenmeyecek.
+
+Yayın adresi: https://bahadir-tkn.github.io/dort-mevsim-butik/ (canonical, og:url, og:image, JSON-LD, robots.txt ve sitemap.xml bu adrese göre). Alan adı alınırsa bu altı yer güncellenmeli.
 
 ## Yazı tipleri
 
