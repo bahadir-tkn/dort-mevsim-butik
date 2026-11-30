@@ -25,9 +25,26 @@
   }
   function askText(a) {
     var m = a.getAttribute("data-msg") || "Merhaba, web sitenizden ulaşıyorum.";
-    var fig = a.closest(".hang");
-    if (fig && pageUrl) m += " " + pageUrl + "#" + fig.id;
+    var fig = a.closest(".hang"), id = fig ? fig.id : a.getAttribute("data-id");
+    if (id && pageUrl) m += " " + pageUrl + "#" + id;
     return m;
+  }
+  // Panoya kopyalama: önce Clipboard API, izin verilmezse eski yöntem (gizli metin alanı).
+  function copyLegacy(text) {
+    var ta = doc.createElement("textarea"), host = doc.querySelector("dialog[open]") || doc.body, ok = false;
+    ta.value = text; ta.setAttribute("readonly", "");
+    ta.style.cssText = "position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;font-size:16px";
+    host.appendChild(ta); ta.select(); ta.setSelectionRange(0, text.length);
+    try { ok = doc.execCommand("copy"); } catch (e) { ok = false; }
+    host.removeChild(ta);
+    return ok;
+  }
+  function copyText(text) {
+    return new Promise(function (res, rej) {
+      function fallback() { if (copyLegacy(text)) res(); else rej(); }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(res, fallback);
+      else fallback();
+    });
   }
   function wireAsk(a) {
     if (WHATSAPP) a.href = "https://wa.me/" + WHATSAPP + "?text=" + encodeURIComponent(askText(a));
@@ -36,14 +53,9 @@
   doc.addEventListener("click", function (e) {
     var a = e.target.closest("a[data-ask]");
     if (!a || WHATSAPP) return;
-    var text = askText(a);
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(function () {
-        say("Mesajınız kopyalandı. Instagram’da sohbete yapıştırıp gönderin.");
-      }, function () { say("Instagram’da ürün numarasını yazmanız yeterli."); });
-    } else {
-      say("Instagram’da ürün numarasını yazmanız yeterli.");
-    }
+    copyText(askText(a)).then(function () {
+      say("Mesajınız kopyalandı. Instagram’da sohbete yapıştırıp gönderin.");
+    }, function () { say("Instagram’da ürün numarasını yazmanız yeterli."); });
   });
 
   var year = doc.querySelector("[data-year]");
@@ -346,7 +358,8 @@
   var lb = doc.getElementById("lb");
   if (!lb || typeof lb.showModal !== "function") return;
   var lbImg = lb.querySelector(".lb-img"), lbNo = lb.querySelector(".lb-no"), lbD = lb.querySelector(".lb-d"),
-      lbAsk = lb.querySelector(".lb-ask"), lbPost = lb.querySelector(".lb-post"), lbCount = lb.querySelector(".lb-count"),
+      lbAsk = lb.querySelector(".lb-ask"), lbCopy = lb.querySelector(".lb-copy"), lbCopyT = lb.querySelector(".lb-copy-t"),
+      lbMsg = lb.querySelector(".lb-msg"), copyT, lbPost = lb.querySelector(".lb-post"), lbCount = lb.querySelector(".lb-count"),
       dots = lb.querySelector(".lb-dots"), dotBtns = [].slice.call(lb.querySelectorAll("[data-slide]")),
       cur = 0, slide = 0, opener = null;
   var items = hangs.map(function (h) {
@@ -372,7 +385,8 @@
     dots.hidden = it.srcs.length < 2;
     showSlide(0);
     lbNo.textContent = it.no; lbD.textContent = it.alt;
-    lbAsk.setAttribute("data-msg", it.msg); lbAsk.href = it.href;
+    lbAsk.setAttribute("data-msg", it.msg); lbAsk.setAttribute("data-id", it.id); lbAsk.href = it.href;
+    lbMsg.hidden = true; clearTimeout(copyT); lbCopyT.textContent = "Mesajı kopyala";
     lbPost.href = it.post;
     lbCount.textContent = it.no + " / " + items.length;
     lb.setAttribute("aria-label", "Fotoğraf " + it.no + ": " + it.alt);
@@ -384,6 +398,23 @@
     b.addEventListener("click", function () {
       opener = b; show(+b.getAttribute("data-open"));
       lb.showModal(); sc.style.overflow = "hidden"; render();
+    });
+  });
+  // Tek satış kanalı Instagram DM: mesajı (ürün numarası + bağlantı) elle de kopyalanabilsin.
+  if (WHATSAPP) lbCopy.hidden = true;
+  lbCopy.addEventListener("click", function () {
+    var text = askText(lbAsk);
+    clearTimeout(copyT);
+    copyText(text).then(function () {
+      lbMsg.hidden = true;
+      lbCopyT.textContent = "Kopyalandı. Instagram’da yapıştırın";
+      copyT = setTimeout(function () { lbCopyT.textContent = "Mesajı kopyala"; }, 3500);
+    }, function () {
+      // Kopyalama tamamen engellendiyse metni gösterip seçili bırak: basılı tutup kopyalanabilir.
+      lbMsg.textContent = text; lbMsg.hidden = false;
+      var r = doc.createRange(), sel = win.getSelection();
+      r.selectNodeContents(lbMsg); sel.removeAllRanges(); sel.addRange(r);
+      lbCopyT.textContent = "Seçili metni kopyalayın";
     });
   });
   dotBtns.forEach(function (b) { b.addEventListener("click", function () { showSlide(+b.getAttribute("data-slide")); }); });
@@ -415,4 +446,59 @@
     if (Math.abs(dx) > 50) show(cur + (dx < 0 ? 1 : -1));
     sx = null;
   });
+
+  /* ---------- 6. Tümünü gör (ızgara) ---------- */
+  // Askıdaki parçalar mevsim mevsim tek bakışta; birine dokununca büyük görsel açılır.
+  var gv = doc.getElementById("gv"), gvOpen = doc.querySelector("[data-grid-open]");
+  if (gv && gvOpen && typeof gv.showModal === "function") {
+    var gvBody = gv.querySelector(".gv-body"), gvBuilt = false, gvBack = null;
+    // Parçalar mevsim tabelasının ardından asılı: her parçanın mevsimi, ondan önceki ilk tabeladır.
+    var boardOf = function (h) {
+      var el = h.previousElementSibling;
+      while (el && !el.classList.contains("season")) el = el.previousElementSibling;
+      return el;
+    };
+    var build = function () {
+      boards.forEach(function (b) {
+        var key = b.getAttribute("data-season"), sec = doc.createElement("section"), ul = doc.createElement("ul");
+        sec.className = "gv-sec"; sec.setAttribute("data-season", key);
+        sec.innerHTML = "<h3 class=\"gv-sh\">" + (icons[key] || "") + "<span>" + NAME[key] + "</span></h3>";
+        ul.className = "gv-list";
+        hangs.filter(function (h) { return boardOf(h) === b; }).forEach(function (h) {
+          var i = hangs.indexOf(h), it = items[i], li = doc.createElement("li"), btn = doc.createElement("button");
+          var pic = h.querySelector("picture").cloneNode(true), img = pic.querySelector("img");
+          pic.querySelectorAll("source, img").forEach(function (el) { el.setAttribute("sizes", "(min-width: 900px) 220px, 45vw"); });
+          img.removeAttribute("fetchpriority"); img.setAttribute("loading", "lazy"); img.alt = "";
+          btn.type = "button"; btn.className = "gv-item"; btn.setAttribute("data-gv", i);
+          btn.setAttribute("aria-label", it.no + " numaralı fotoğrafı büyüt: " + it.alt);
+          btn.appendChild(pic);
+          btn.insertAdjacentHTML("beforeend", "<span class=\"gv-cap\"><span class=\"gv-no\" aria-hidden=\"true\">" + it.no + "</span><span class=\"gv-d\" aria-hidden=\"true\"></span></span>");
+          btn.querySelector(".gv-d").textContent = it.alt;
+          li.appendChild(btn); ul.appendChild(li);
+        });
+        sec.appendChild(ul); gvBody.appendChild(sec);
+      });
+      gvBuilt = true;
+    };
+    gvOpen.hidden = false;
+    gvOpen.addEventListener("click", function () {
+      if (!gvBuilt) build();
+      gvBack = gvOpen;
+      gv.showModal(); sc.style.overflow = "hidden";
+    });
+    gv.querySelector(".gv-close").addEventListener("click", function () { gv.close(); });
+    gv.addEventListener("click", function (e) {
+      if (e.target === gv) { gv.close(); return; }
+      var b = e.target.closest("[data-gv]");
+      if (!b) return;
+      var i = +b.getAttribute("data-gv");
+      gvBack = null; gv.close();
+      opener = hangs[i].querySelector(".photo"); show(i);
+      lb.showModal(); sc.style.overflow = "hidden"; render();
+    });
+    gv.addEventListener("close", function () {
+      if (!lb.open) sc.style.overflow = "";
+      if (gvBack) gvBack.focus({ preventScroll: true });
+    });
+  }
 })();
