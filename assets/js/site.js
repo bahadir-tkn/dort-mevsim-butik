@@ -375,7 +375,13 @@
   function showSlide(k) {
     var it = items[cur];
     slide = Math.max(0, Math.min(it.srcs.length - 1, k));
-    lbImg.src = it.srcs[slide];
+    // Yeni fotoğraf yüklenene kadar eskisi görünmesin
+    var src = it.srcs[slide];
+    if (lbImg.getAttribute("src") !== src) {
+      lbImg.classList.add("is-loading");
+      lbImg.src = src;
+      if (lbImg.complete && lbImg.naturalWidth) lbImg.classList.remove("is-loading");
+    }
     lbImg.alt = it.alt + (it.srcs.length > 1 ? " (" + (slide + 1) + ". kare)" : "");
     dotBtns.forEach(function (b, i) { b.setAttribute("aria-current", i === slide ? "true" : "false"); });
   }
@@ -417,6 +423,9 @@
       lbCopyT.textContent = "Seçili metni kopyalayın";
     });
   });
+  function imgReady() { lbImg.classList.remove("is-loading"); }
+  lbImg.addEventListener("load", imgReady);
+  lbImg.addEventListener("error", imgReady);
   dotBtns.forEach(function (b) { b.addEventListener("click", function () { showSlide(+b.getAttribute("data-slide")); }); });
   lb.querySelector(".lb-prev").addEventListener("click", function () { show(cur - 1); });
   lb.querySelector(".lb-next").addEventListener("click", function () { show(cur + 1); });

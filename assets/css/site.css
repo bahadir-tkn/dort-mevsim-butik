@@ -343,7 +343,8 @@ ul { padding: 0; list-style: none; }
 @keyframes lb-in { from { opacity: 0; } to { opacity: 1; } }
 .lb-in { position: relative; height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); }
 .lb-fig { position: relative; min-height: 0; display: flex; align-items: center; justify-content: center; padding: clamp(16px, 3vw, 40px); }
-.lb-img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; box-shadow: 0 30px 60px rgba(0,0,0,.5); }
+.lb-img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; box-shadow: 0 30px 60px rgba(0,0,0,.5); transition: opacity .18s; }
+.lb-img.is-loading { opacity: 0; transition: none; }
 .lb-dots { position: absolute; left: 50%; bottom: clamp(4px, 1.4vw, 16px); transform: translateX(-50%); display: flex; gap: 4px; }
 .lb-dots[hidden] { display: none; }
 .lb-dots button { width: 32px; height: 32px; padding: 0; border: 0; background: transparent; cursor: pointer; display: grid; place-items: center; }
@@ -623,15 +624,16 @@ ul { padding: 0; list-style: none; }
 
 /* ---------- Tümünü gör (ızgara) ---------- */
 .gv {
+  position: fixed; inset: 0; margin: 0; z-index: 100; /* üst katmanda tam ekran, arkası görünmez */
   padding: 0; border: 0; width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none;
   background: var(--wall); color: var(--ink); overflow-y: auto; overscroll-behavior: contain;
 }
-.gv::backdrop { background: rgba(20, 12, 6, .6); }
-.gv[open] { animation: lb-in .28s var(--ease); }
+.gv::backdrop { background: var(--wall); }
+.gv[open] { animation: none; }
 .gv-top {
   position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 12px;
   padding: 10px max(16px, env(safe-area-inset-right), calc((100% - 1200px) / 2 + 16px)) 10px max(16px, env(safe-area-inset-left), calc((100% - 1200px) / 2 + 16px));
-  background: rgba(237, 227, 211, .94); border-bottom: 1px solid rgba(43,29,20,.12);
+  background: var(--wall); border-bottom: 1px solid rgba(43,29,20,.12);
 }
 .gv-h { font: 600 1.35rem/1.2 var(--serif); font-variation-settings: "SOFT" 100, "opsz" 36; }
 .gv-close { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid rgba(43,29,20,.25); border-radius: 50%; background: transparent; color: inherit; cursor: pointer; }
